@@ -170,10 +170,16 @@ func readState() -> String {
 }
 
 final class TrafficLightView: NSView {
+#if ISLAND
+    var state = "idle"
+    var isMuted = false
+    var onClose: (() -> Void)?
+#else
     var state = readState()
+    var isMuted = readMutedPreference()
+#endif
     var blinkOn = true
     var waitingAlertActive = false
-    var isMuted = readMutedPreference()
     var dragStart: NSPoint?
     var onStateCommand: ((String) -> Void)?
     var onMuteToggle: (() -> Void)?
@@ -405,15 +411,28 @@ final class TrafficLightView: NSView {
             return
         }
         if closeButtonRect().contains(point) {
+#if ISLAND
+            onClose?()
+#else
             writeState("quit")
             NSApp.terminate(nil)
+#endif
             return
         }
+#if !ISLAND
         if event.clickCount == 2 {
             cycleState()
             return
         }
+#endif
         dragStart = event.locationInWindow
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        dragStart = nil
+#if ISLAND
+        ownerWindow?.saveFrame(usingName:"IslandLamp")
+#endif
     }
 
     func designPoint(from point: NSPoint) -> NSPoint {
@@ -432,6 +451,9 @@ final class TrafficLightView: NSView {
     }
 
     override func rightMouseDown(with event: NSEvent) {
+#if ISLAND
+        onClose?()
+#else
         let menu = NSMenu()
         menu.addItem(withTitle: "黄灯：正在干活", action: #selector(AppDelegate.setWorking), keyEquivalent: "")
         menu.addItem(withTitle: "绿灯：完成验收", action: #selector(AppDelegate.setDone), keyEquivalent: "")
@@ -440,6 +462,7 @@ final class TrafficLightView: NSView {
         menu.addItem(.separator())
         menu.addItem(withTitle: "退出", action: #selector(AppDelegate.quit), keyEquivalent: "")
         NSMenu.popUpContextMenu(menu, with: event, for: self)
+#endif
     }
 
     func cycleState() {
@@ -599,8 +622,16 @@ extension NSColor {
     }
 }
 
+#if !ISLAND
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate
 app.setActivationPolicy(.accessory)
 app.run()
+#else
+let app = NSApplication.shared
+let controller = Island()
+app.delegate = controller
+app.setActivationPolicy(.accessory)
+app.run()
+#endif

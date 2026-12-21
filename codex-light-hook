@@ -2,6 +2,7 @@
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 from datetime import datetime
@@ -45,6 +46,14 @@ def set_light(state):
 
 event = read_event()
 name = event.get("hook_event_name") or (sys.argv[1] if len(sys.argv) > 1 else "")
+endpoint = Path.home() / "Library/Application Support/CodexIsland/events"
+if name in {"UserPromptSubmit", "PermissionRequest", "PostToolUse", "PostToolUseFailure"} and endpoint.exists():
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as client:
+            client.settimeout(0.05)
+            client.sendto(json.dumps([name, event.get("session_id"), event.get("tool_use_id")]).encode(), str(endpoint))
+    except OSError:
+        pass
 log(f"event {name}")
 
 if name in {"UserPromptSubmit", "PreToolUse"}:

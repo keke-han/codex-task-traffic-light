@@ -1,0 +1,26 @@
+#!/bin/zsh
+set -eu
+cd "$(dirname "$0")"
+mkdir -p dist
+tmp=$(mktemp -d "$PWD/dist/build.XXXXXXXX")
+app="$tmp/Codex Island.app"
+r="$app/Contents/Resources"
+mkdir -p "$r" "$app/Contents/MacOS"
+cp island.py codex-desktop-watcher.py "$r/"
+cp LICENSE "$r/"
+cp CodexTrafficLight.swift "$tmp/main.swift"
+swiftc -D ISLAND -O -target "$(uname -m)-apple-macosx13.0" Island.swift "$tmp/main.swift" -o "$app/Contents/MacOS/Island"
+plist="$app/Contents/Info.plist"
+plutil -create xml1 "$plist"
+plutil -insert LSMinimumSystemVersion -string 13.0 "$plist"
+plutil -insert CFBundleIdentifier -string local.codex.island "$plist"
+plutil -insert CFBundleName -string "Codex Island" "$plist"
+plutil -insert CFBundleExecutable -string Island "$plist"
+plutil -insert CFBundlePackageType -string APPL "$plist"
+plutil -insert CFBundleVersion -string 2 "$plist"
+plutil -insert CFBundleShortVersionString -string 2.0.0 "$plist"
+plutil -insert LSUIElement -bool YES "$plist"
+codesign -s - --force "$app"
+codesign --verify --deep --strict "$app"
+ditto -c -k --norsrc --keepParent "$app" "dist/Codex-Island-2.0.0-macOS-$(uname -m).zip"
+echo "$app"
